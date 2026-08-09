@@ -6,20 +6,22 @@
  * deploy reaches visitors immediately — the cache is only a fallback
  * for when there's no connection.
  *
+ * CSS and JS are inlined directly into index.html/privacy.html (no
+ * separate files), so there's nothing for a static-file upload to
+ * lose track of — only the two HTML pages and a few icons.
+ *
  * Bump CACHE_NAME whenever cached files change, so old caches get
  * cleared out and users get the update.
  * -----------------------------------------------------------------
  */
 
-const CACHE_NAME = "my-days-cache-v3";
+const CACHE_NAME = "my-days-cache-v4";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./privacy.html",
   "./manifest.json",
-  "./css/styles.css",
-  "./js/app.js",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/icon-maskable-512.png",
@@ -27,7 +29,14 @@ const APP_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      // Cache each file independently so one missing/failed file
+      // (e.g. an icon that didn't get uploaded) can't stop the rest
+      // of the app shell from being cached for offline use.
+      Promise.all(
+        APP_SHELL.map((url) => cache.add(url).catch((err) => console.warn("Skipping cache for", url, err)))
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
